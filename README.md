@@ -1,381 +1,189 @@
+CDC Export System – Application-Level Change Data Capture 
 
-# CDC Export System – Application-Level Change Data Capture
+Objective 🎯
 
-## 📌 Objective
-
-Build a **production-ready, containerized data export system** that uses **Change Data Capture (CDC)** principles to efficiently synchronize large datasets.
+Build a production-ready, fully containerized data export system that applies Change Data Capture (CDC) principles to efficiently synchronize large datasets.
 
 This project demonstrates:
 
-- Stateful CDC using **watermarking**
-- Efficient **full, incremental, and delta exports**
-- Asynchronous background processing
-- Handling large datasets (100,000+ rows)
-- Production-grade containerization and testing
+• Stateful CDC using watermarking
+• Efficient full, incremental, and delta exports
+• Asynchronous background processing
+• Handling large datasets (100,000+ rows)
+• Production-grade containerization and automated testing
 
-This system simulates real-world backend data pipelines used to sync operational databases with downstream consumers such as data warehouses, analytics systems, or microservices.
-
----
-
-## 🧠 Background (CDC & Watermarking)
-
-Exporting entire datasets repeatedly is inefficient for large tables.  
-**Change Data Capture (CDC)** solves this by exporting **only data that has changed**.
-
-This project implements **application-level CDC** using:
-
-- `updated_at` timestamps
-- Soft deletes (`is_deleted`)
-- **Watermarks** (high-water marks per consumer)
-
-Each consumer maintains its own export state, preventing:
-
-- Duplicate exports
-- Data loss
-- Cross-consumer interference
+The system simulates real-world backend data pipelines used to sync operational databases with downstream systems such as data warehouses, analytics platforms, or microservices.
 
 ---
 
-## 🏗 Architecture Overview
+Background – CDC and Watermarking 💧
 
-```
+Exporting complete datasets repeatedly becomes inefficient at scale. Change Data Capture (CDC) solves this by exporting only records that have changed since the last export.
+
+This implementation uses:
+
+• updated_at timestamps
+• Soft deletes using is_deleted
+• Consumer-specific high-water marks
+
+Each consumer maintains independent export state, preventing:
+
+• Duplicate exports
+• Data loss
+• Cross-consumer conflicts
+
+---
+
+Architecture Overview 🏗
 
 Client
 │
 │ REST API
 ▼
 FastAPI Application (Docker)
-├── Full Export Service
-├── Incremental Export Service
-├── Delta Export Service
-├── Watermark Manager
-├── CSV Writer
-└── Background Jobs
+• Full Export Service
+• Incremental Export Service
+• Delta Export Service
+• Watermark Manager
+• CSV Writer
+• Background Jobs
 │
 ▼
 PostgreSQL Database (Docker)
-├── users
-└── watermarks
+• users table
+• watermarks table
 
-```
-
-- Docker Compose orchestrates services
-- PostgreSQL stores users and consumer watermarks
-- Exports run asynchronously
-- CSV files are written to a shared volume (`output`)
+Docker Compose orchestrates the services.
+PostgreSQL stores user records and watermark state.
+Exports run asynchronously and CSV files are written to a shared output directory.
 
 ---
 
-## 🧰 Tech Stack
+Tech Stack 🧰
 
-- **Language**: Python 3.10
-- **Framework**: FastAPI
-- **Database**: PostgreSQL 13
-- **ORM**: SQLAlchemy
-- **Containerization**: Docker, Docker Compose
-- **Testing**: Pytest, pytest-cov
-
----
-
-## 📂 Project Structure
-
-```
-
-cdc-export-system/
-├── app/
-│   ├── main.py
-│   ├── database.py
-│   ├── models.py
-│   ├── services/
-│   │   ├── full_export.py
-│   │   ├── incremental_export.py
-│   │   └── delta_export.py
-│   └── utils/
-│       └── csv_writer.py
-├── seeds/
-│   └── seed.sql
-├── tests/
-│   ├── test_health.py
-│   └── test_services_smoke.py
-├── output/               # CSV exports (gitignored)
-├── docker-compose.yml
-├── Dockerfile
-├── requirements.txt
-├── .env.example
-└── README.md
-
-````
+Language: Python 3.10
+Framework: FastAPI
+Database: PostgreSQL 13
+ORM: SQLAlchemy
+Containerization: Docker, Docker Compose
+Testing: Pytest, pytest-cov
 
 ---
 
-## 🐳 Running the Project (One Command Setup)
+Running the Project 🐳
 
-### Prerequisites
-- Docker
-- Docker Compose
+Prerequisites
+• Docker
+• Docker Compose
 
-### Start the System
+Start the system:
 
-```bash
 docker-compose up --build
-````
 
-### Verify Containers
+Verify containers:
 
-```bash
 docker-compose ps
-```
 
-**Expected Output**
-
-* `db` → healthy
-* `app` → running on port 8080
+Expected:
+• db → healthy
+• app → running on port 8080
 
 ---
 
-## ❤️ Health Check
+Health Check ❤️
 
-```bash
-curl http://localhost:8080/health
-```
+curl [http://localhost:8080/health](http://localhost:8080/health)
 
-**Expected Response**
-
-```json
+Expected response:
 {
-  "status": "ok",
-  "timestamp": "ISO_8601_TIMESTAMP"
+"status": "ok",
+"timestamp": "ISO_8601_TIMESTAMP"
 }
-```
 
 ---
 
-## 🗄 Database Schema Verification
+Database Seeding 🌱
 
-### Connect to Database
+The database is automatically seeded during startup.
 
-```bash
-docker-compose exec db psql -U user -d mydatabase
-```
+Seed guarantees:
 
-### Verify Tables
-
-```sql
-\d users;
-\d watermarks;
-```
-
-### users Table
-
-| Column     | Type         | Description   |
-| ---------- | ------------ | ------------- |
-| id         | BIGINT       | Primary key   |
-| name       | VARCHAR      | User name     |
-| email      | VARCHAR      | Unique        |
-| created_at | TIMESTAMP TZ | Creation time |
-| updated_at | TIMESTAMP TZ | Update time   |
-| is_deleted | BOOLEAN      | Soft delete   |
-
-Index:
-
-* `idx_users_updated_at` on `updated_at`
-
-### watermarks Table
-
-| Column           | Description           |
-| ---------------- | --------------------- |
-| consumer_id      | Unique consumer       |
-| last_exported_at | Watermark timestamp   |
-| updated_at       | Watermark update time |
+• At least 100,000 users
+• At least 1% soft-deleted users
+• Timestamps distributed across multiple days
+• Idempotent execution
 
 ---
 
-## 🌱 Database Seeding (Automatic)
+Export APIs 📤
 
-The database is automatically seeded on startup using `docker-entrypoint-initdb.d`.
+All exports run asynchronously and generate CSV files inside the output directory.
 
-### Seed Guarantees
-
-* ≥ 100,000 users
-* ≥ 1% soft-deleted users
-* Timestamps spread across multiple days
-* Idempotent seeding
-
-### Verify Seed Data
-
-```sql
-SELECT COUNT(*) FROM users;
-SELECT COUNT(*) FROM users WHERE is_deleted = TRUE;
-SELECT MIN(updated_at), MAX(updated_at) FROM users;
-```
-
----
-
-## 📤 Export APIs
-
-All exports are **asynchronous** and write CSV files to `output/`.
-
----
-
-### 🔹 Full Export
-
+Full Export
 Exports all non-deleted users.
 
-```bash
-curl -X POST http://localhost:8080/exports/full \
-  -H "X-Consumer-ID: consumer-1"
-```
+POST [http://localhost:8080/exports/full](http://localhost:8080/exports/full)
+Header: X-Consumer-ID: consumer-1
 
-**Expected Behavior**
+Incremental Export
+Exports users updated after the consumer’s last watermark.
 
-* CSV file created: `full_consumer-1_<timestamp>.csv`
-* Watermark initialized or updated
+POST [http://localhost:8080/exports/incremental](http://localhost:8080/exports/incremental)
+Header: X-Consumer-ID: consumer-1
 
----
+Delta Export
+Exports changes along with operation type (INSERT, UPDATE, DELETE).
 
-### 🔹 Incremental Export
-
-Exports users updated after the consumer’s watermark.
-
-```bash
-curl -X POST http://localhost:8080/exports/incremental \
-  -H "X-Consumer-ID: consumer-1"
-```
-
-**Verification Steps**
-
-1. Run full export
-2. Update some users:
-
-   ```sql
-   UPDATE users SET updated_at = NOW() WHERE id IN (1,2,3);
-   ```
-3. Trigger incremental export
-4. CSV contains only updated rows
+POST [http://localhost:8080/exports/delta](http://localhost:8080/exports/delta)
+Header: X-Consumer-ID: consumer-3
 
 ---
 
-### 🔹 Delta Export
+Watermark Behavior 🔐
 
-Exports changes with operation type.
-
-```bash
-curl -X POST http://localhost:8080/exports/delta \
-  -H "X-Consumer-ID: consumer-3"
-```
-
-**Operation Rules**
-
-* `INSERT` → created_at == updated_at
-* `UPDATE` → updated record
-* `DELETE` → is_deleted = TRUE
-
-**CSV Format**
-
-```
-operation,id,name,email,created_at,updated_at,is_deleted
-```
+• Each consumer maintains independent state
+• Watermarks update only after successful export
+• Failed exports do not advance watermarks
+• Prevents duplication and ensures consistency
 
 ---
 
-## 💧 Watermark API
+Testing 🧪
 
-### Get Watermark
+Run tests:
 
-```bash
-curl -H "X-Consumer-ID: consumer-1" \
-  http://localhost:8080/exports/watermark
-```
-
-**Responses**
-
-* `200 OK` → watermark exists
-* `404 Not Found` → no watermark yet
-
----
-
-## 🔐 Watermark Guarantees
-
-* Each consumer has independent state
-* Watermarks update **only after successful export**
-* Failed exports do not advance watermarks
-* Prevents data duplication and loss
-
----
-
-## 📜 Logging
-
-Key events are logged:
-
-* Export started
-* Rows exported
-* Export completed
-* Export blocked (no watermark)
-* Errors (if any)
-
-View logs:
-
-```bash
-docker logs cdc-export-system-app-1
-```
-
----
-
-## 🧪 Testing & Coverage
-
-### Run Tests
-
-```bash
 docker-compose exec app pytest --cov=app
-```
 
-### Coverage Result
-
-```
-TOTAL COVERAGE: 84%
-```
-
-✔ Meets and exceeds the required **70% coverage**
+Coverage result: 84%
+This exceeds the required 70% minimum coverage ✔
 
 ---
 
-## 🔐 Environment Variables
+Environment Variables ⚙
 
-Documented in `.env.example`:
-
-```
 DATABASE_URL=postgresql://user:password@db:5432/mydatabase
 PORT=8080
 EXPORT_DIR=/app/output
-```
 
 ---
 
-## 📦 Submission Checklist (Completed)
+Demo Video 🎥
 
-* Dockerized application
-* Docker Compose orchestration
-* Database health checks
-* CDC-enabled schema
-* 100k+ seeded dataset
-* Full / Incremental / Delta exports
-* Consumer-specific watermarking
-* Structured logging
-* Health endpoint
-* Test coverage ≥ 70%
-* `.env.example` provided
-* One-command startup
+Project demonstration video:
+[https://drive.google.com/file/d/1hNTmGSpy4wqxZjQTRFGcQCCsJMHkfZLZ/view?usp=drive_link](https://drive.google.com/file/d/1hNTmGSpy4wqxZjQTRFGcQCCsJMHkfZLZ/view?usp=drive_link)
 
 ---
 
-## 🏁 Final Notes
+Final Notes 🏁
 
-This project demonstrates real-world backend engineering skills including:
+This project demonstrates real-world backend engineering capabilities including:
 
-* Stateful data processing
-* CDC design patterns
-* Asynchronous job handling
-* Scalable architecture principles
-* Production-ready testing and deployment
+• Stateful data processing
+• Change Data Capture design patterns
+• Asynchronous job execution
+• Scalable system architecture
+• Production-ready testing and deployment
 
-It closely mirrors patterns used in modern data pipelines and backend systems.
+The architecture closely reflects patterns used in modern backend systems and large-scale data pipeline infrastructures.
+
+---
